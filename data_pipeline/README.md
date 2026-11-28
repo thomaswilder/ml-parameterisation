@@ -31,6 +31,7 @@ letters and numbers in brackets (`[A]`–`[E]`, `[1]`–`[14]`) are the "rows" u
 table below and in the reference.
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 650}, "themeCSS": ".nodeLabel, .label foreignObject div { max-width: 650px !important; }"}}%%
 flowchart TD
     S0["<b>Stage 0 — Once per region (rows A–E)</b><br/>Cut regional masks [A] → xnemogcm mask [E, <b>training file 5</b>]<br/>Build grids [B], conservative weights 1/16°→1/4° [C], and filter scale κ [D]"]
 
