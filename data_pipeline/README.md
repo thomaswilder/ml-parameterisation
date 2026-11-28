@@ -27,89 +27,31 @@ Five files per region, each with 4320 daily fields (144 months of 30 days, model
 The 1/16 degree model output is cut to a region, filtered and coarse-grained to the 1/4
 degree grid. The features (`sa`, `vor`, `mke`) come from the coarse fields. The target
 (eddy kinetic energy) is made on the fine grid first and then coarse-grained. The
-letters and numbers are the "rows" used in the scripts and in the reference. The tag in
-each box is the software that runs it: **N** `ncks`, **C** `cdfbn2`; the others are
-Python scripts.
+letters and numbers in brackets (`[A]`–`[E]`, `[1]`–`[14]`) are the "rows" used in the
+table below and in the reference.
 
 ```mermaid
 flowchart TD
-    G["Global DINO output<br/>1/16 degree, grid_T, grid_U, grid_V<br/>and the two global masks"]
+    S0["<b>Stage 0 — Once per region (rows A–E)</b><br/>Cut regional masks [A] → xnemogcm mask [E, <b>training file 5</b>]<br/>Build grids [B], conservative weights 1/16°→1/4° [C], and filter scale κ [D]"]
 
-    subgraph REG ["Once per region"]
-        A["A: 00_regional_masks.sh<br/>regional masks [N]"]
-        B["B: 00_regrid_grids.py<br/>cell centres and corners"]
-        C["C: 00_regrid_weights.py<br/>regridding weights"]
-        D["D: 00_filter_kappa.py<br/>filter-scale field"]
-        E["E: 00_xnemo_mask.py<br/>mask with xnemogcm names"]
-    end
+    S1["<b>Stage 1 — Monthly pass 1, all 144 months (rows 1–7)</b><br/>Subset 1/16° T, S, u, v [1] → filter at 1/4° scale [2, 3] → regrid to 1/4° [4]<br/>Compute N² [5, 6] and deformation radius Ld [7] on both 1/16° and 1/4° grids"]
 
-    subgraph PREP ["Every month: subset, filter, coarse-grain, N2, Ld"]
-        S1["1: 01_subset.sh<br/>regional subsets [N]"]
-        S2["2, 3: 02_filter.py<br/>filter T, S and velocity"]
-        S4["4: 03_regrid.py<br/>coarse-grain to 1/4 degree"]
-        S5["5: 04_to_cdftools_layout.py<br/>cdfbn2 layout"]
-        S6["6: cdfbn2<br/>N2 on both grids [C]"]
-        S7["7: 05_deformation_radius.py<br/>Ld on both grids"]
-    end
+    S2["<b>Stage 2 — Full-period reduction (row 8)</b><br/>144-month time-mean ⟨Ld⟩ on both 1/16° and 1/4° grids"]
 
-    S8["8: 05_time_mean_ld.py<br/>time mean of Ld, all 144 months"]
+    S3["<b>Stage 3 — Monthly pass 2, all 144 months (rows 9–13)</b><br/>• <b>sa</b>: Ld / Δs on 1/4° [9]<br/>• <b>vor</b>: curl of 1/4° (u, v) [10]<br/>• <b>mke</b>: 1/4° (u, v) filtered at 3⟨Ld⟩ [11]<br/>• <b>eke</b>: 1/16° (u, v) high-pass filtered below min(⟨3Ld⟩, ⟨Δs⟩) [12] → regrid to 1/4° [13]"]
 
-    subgraph FEAT ["Every month: features"]
-        F9["9: 06_scale_aware_feature.py<br/>sa"]
-        F10["10: 07_vorticity.py<br/>vor"]
-        F11["11: 08_kinetic_energy.py<br/>mke"]
-    end
+    S4["<b>Stage 4 — Combine months (row 14)</b><br/>Concatenate 144 monthly files → <b>training files 1–4</b> (vor, mke, sa, fine_ke)"]
 
-    subgraph TARG ["Every month: target"]
-        T12["12: 08_kinetic_energy.py<br/>eke on the fine grid"]
-        T13["13: 03_regrid.py<br/>eke to 1/4 degree"]
-    end
-
-    J["14: 09_combine.py<br/>join the months"]
-
-    subgraph OUT ["The five training files"]
-        O1["vor"]
-        O2["mke"]
-        O3["sa"]
-        O4["fine_ke"]
-        O5["xnemo mask"]
-    end
-
-    G --> A
-    G --> S1
-    A --> B
-    A --> D
-    B --> D
-    B --> C
-    A --> E
-    S1 --> S2
-    D --> S2
-    S2 --> S4
-    C --> S4
-    S4 --> S5
-    S5 --> S6
-    S1 --> S6
-    S6 --> S7
-    S7 --> S8
-    S7 --> F9
-    S4 --> F10 & F11
-    S8 --> F11
-    S1 & S8 --> T12
-    T12 --> T13
-    C --> T13
-    F9 & F10 & F11 & T13 --> J
-    J --> O1 & O2 & O3 & O4
-    E --> O5
+    S0 --> S1 --> S2 --> S3 --> S4
 ```
 
-Not every arrow is drawn: several steps also read the regional masks of row A and the grids
-of row B. Rows 1 to 7 must have run for all 144 months before row 8, and row 8 before rows
-11 and 12, which read the time means.
+Rows 1 to 7 must have run for all 144 months before row 8, and row 8 before rows 11 and
+12, which read the time means.
 
 ## The scripts
 
 All are in this directory. `F` is `paths.features` of the config, `R` the region, `m` one
-month, `MINT_1d_<first day>_<last day>`.
+month, `MINT_1d_<first day>_<last day>`. In `Env`, **N** is `ncks` and **C** is `cdfbn2`.
 
 | Script | Row | What it does | Reads | Writes | Env |
 |---|---|---|---|---|---|
